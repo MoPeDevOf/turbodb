@@ -14,3 +14,6 @@ The backend (Supabase Edge Functions and database schema) is not in this reposit
 - The game never sees a player's password; sign-in goes through Supabase Auth.
 - Stored: project keys, records (key, value, player name), sign-in emails and display names, plan and usage counters.
 - Project owners can see the records in their own projects.
+
+## Uptime
+Hosted on Vercel and Supabase free tiers. No uptime guarantee.

@@ -142,6 +142,25 @@ textarea:focus { border-color: var(--fg); box-shadow: 0 0 0 4px rgba(0,0,0,.06);
 .leave { width: 100%; margin-top: 10px; }
 .buy { width: 100%; margin-top: 12px; padding: 10px; font-size: 14px; }
 
+/* ---- news & footer ---- */
+.news {
+  background: var(--fg); color: #fff; border-radius: var(--radius);
+  padding: 20px 22px; margin-bottom: 36px; box-shadow: var(--shadow);
+  border-left: 4px solid var(--accent);
+}
+.news h2 { font-size: 20px; margin: 6px 0 8px; letter-spacing: -0.02em; }
+.news p { margin: 0; font-size: 14px; line-height: 1.6; color: #d6d6d6; }
+.newsTag {
+  display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--accent); font-weight: 600;
+}
+.footer {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--muted);
+}
+.footer a { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+
 @media (max-width: 520px) {
   .stats { grid-template-columns: 1fr 1fr; }
   .menu { width: 230px; }

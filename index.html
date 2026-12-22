@@ -8,6 +8,13 @@
 </head>
 <body>
 <main>
+  <!-- News -->
+  <section class="news">
+    <div class="newsTag">News</div>
+    <h2>Limits went up</h2>
+    <p>Free: 1,000 requests and 20 MB database.<br>Start: 5,000 requests and 100 MB.<br>Pro: 20,000 requests and 500 MB.</p>
+  </section>
+
   <!-- Auth -->
   <div id="auth" hidden>
     <div class="brand">TurboDB</div>
@@ -82,7 +89,7 @@
         <div class="stat"><div class="label">Requests this month</div><div class="big" id="statReq">0</div><div class="sub" id="statReqLimit"></div></div>
         <div class="stat"><div class="label">Records</div><div class="big" id="statRecords">0</div></div>
         <div class="stat"><div class="label">Players</div><div class="big" id="statPlayers">0</div></div>
-        <div class="stat"><div class="label">Storage (approx.)</div><div class="big" id="statStorage">0 KB</div><div class="sub" id="statStorageLimit"></div></div>
+        <div class="stat"><div class="label">Database size</div><div class="big" id="statStorage">0 KB</div><div class="sub" id="statStorageLimit"></div></div>
       </div>
 
       <div class="tabs">
@@ -118,21 +125,25 @@
       <div class="row"><h1>Plans</h1><button class="ghost" id="closePlans">Close</button></div>
       <div class="plan" data-plan="free">
         <div><b>Free</b> <span class="muted">$0</span></div>
-        <div class="sub">200 requests / month · 100 MB storage</div>
+        <div class="sub">1,000 requests / month · 20 MB database</div>
       </div>
       <div class="plan" data-plan="start">
         <div><b>Start</b> <span class="muted">$3 / 30 days</span></div>
-        <div class="sub">2,000 requests / month · 500 MB storage</div>
+        <div class="sub">5,000 requests / month · 100 MB database</div>
         <button class="buy" data-buy="start">Choose Start</button>
       </div>
       <div class="plan" data-plan="pro">
         <div><b>Pro</b> <span class="muted">$10 / 30 days</span></div>
-        <div class="sub">10,000 requests / month · 3 GB storage</div>
+        <div class="sub">20,000 requests / month · 500 MB database</div>
         <button class="buy" data-buy="pro">Choose Pro</button>
       </div>
       <p class="muted small">Paid with crypto via NOWPayments. A plan lasts 30 days after payment, then returns to Free.</p>
     </div>
   </div>
+  <footer class="footer">
+    <span>TurboDB is open source.</span>
+    <a href="https://github.com/MoPeDevOf/turbodb" target="_blank" rel="noopener">View code on GitHub →</a>
+  </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -141,9 +152,9 @@
 const sb = supabase.createClient(TURBODB_CONFIG.supabaseUrl, TURBODB_CONFIG.supabaseKey);
 const $ = (id) => document.getElementById(id);
 const PLANS = {
-  free:  { name: 'Free',  requests: 200,   storageMB: 100 },
-  start: { name: 'Start', requests: 2000,  storageMB: 500 },
-  pro:   { name: 'Pro',   requests: 10000, storageMB: 3072 },
+  free:  { name: 'Free',  requests: 1000,  storageMB: 20 },
+  start: { name: 'Start', requests: 5000,  storageMB: 100 },
+  pro:   { name: 'Pro',   requests: 20000, storageMB: 500 },
 };
 let signupMode = false;
 let user = null;
