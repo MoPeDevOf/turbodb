@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TurboDB</title>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    body { background: transparent; }
+    main { padding: 16px; max-width: 360px; }
+    #panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  </style>
+</head>
+<body>
+<main id="root" hidden>
+  <div id="panel">
+    <div id="authBox">
+      <p class="muted" style="margin:0 0 12px">Create an account or log in to save your data for this project.</p>
+      <form id="authForm">
+        <input id="name" placeholder="Display name (for sign up)" hidden>
+        <input id="email" type="email" placeholder="Email" required>
+        <input id="password" type="password" placeholder="Password" required minlength="6">
+        <div class="error" id="authError"></div>
+        <button id="authSubmit">Log in</button>
+        <button type="button" class="ghost" id="authToggle">Sign up</button>
+      </form>
+      <p class="muted small" style="margin:12px 0 8px;text-align:center">or</p>
+      <button class="ghost oauth" data-provider="google" style="width:100%">Continue with Google</button>
+      <button class="ghost oauth" data-provider="github" style="width:100%;margin-top:8px">Continue with GitHub</button>
+    </div>
+    <div id="loggedBox" hidden>
+      <p class="muted" style="margin:0 0 12px">Logged in as <b id="who"></b></p>
+      <button class="ghost" id="logout">Log out</button>
+    </div>
+    <button class="ghost leave" id="leaveBtn">Leave</button>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+// Protocol with the game (Turbowarp extension sends messages via postMessage):
+//   'Name?'                       -> reply { type: 'name', name, loggedIn }
+//   'Leave'                       -> hide the panel and reply { type: 'hidden' }
+//   { type: 'init', projectId }   -> store the project ID (public_key)
+// The iframe is never disabled: it only hides its own content.
+const sb = supabase.createClient(TURBODB_CONFIG.supabaseUrl, TURBODB_CONFIG.supabaseKey);
+const $ = (id) => document.getElementById(id);
+let projectId = null;
+let session = null;
+let signupMode = false;
+let source = null;
+
+function reply(msg) {
+  if (source) source.postMessage(msg, '*');
+}
+
+function displayName() {
+  return session?.user?.user_metadata?.display_name || session?.user?.email || null;
+}
+
+function render() {
+  $('authBox').hidden = !!session;
+  $('loggedBox').hidden = !session;
+  if (session) $('who').textContent = displayName();
+}
+
+window.addEventListener('message', async (event) => {
+  let data = event.data;
+  // Scratch "send message" delivers text: parse JSON strings into objects
+  if (typeof data === 'string' && data.trim().startsWith('{')) {
+    try { data = JSON.parse(data); } catch { /* not JSON, keep as text */ }
+  }
+
+  // Login finished in the OAuth popup: take over its session
+  if (event.origin === location.origin && data && typeof data === 'object' && data.type === 'turbodb-auth') {
+    await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+    return;
+  }
+
+  source = event.source;
+
+  if (data && typeof data === 'object' && data.type === 'init') {
+    projectId = String(data.projectId || '');
+    $('root').hidden = false;
+    return;
+  }
+  if (data === 'Name?') {
+    reply({ type: 'name', name: displayName(), loggedIn: !!session });
+    return;
+  }
+  if (data === 'Leave') {
+    $('root').hidden = true;
+    reply({ type: 'hidden' });
+    return;
+  }
+  // Data: { type: 'get', key } or { type: 'set', key, value }
+  if (data && typeof data === 'object' && (data.type === 'get' || data.type === 'set')) {
+    const id = data.requestId ?? null;
+    try {
+      const res = await fetch(TURBODB_CONFIG.apiUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', apikey: TURBODB_CONFIG.supabaseKey },
+        body: JSON.stringify({
+          public_key: projectId,
+          action: data.type,
+          key: data.key,
+          value: data.value,
+          player_name: displayName(),
+        }),
+      });
+      const json = await res.json();
+      reply({ type: 'result', requestId: id, action: data.type, ok: res.ok, ...json });
+    } catch {
+      reply({ type: 'result', requestId: id, action: data.type, ok: false, error: 'network' });
+    }
+  }
+});
+
+$('authToggle').onclick = () => {
+  signupMode = !signupMode;
+  $('name').hidden = !signupMode;
+  $('name').required = signupMode;
+  $('authSubmit').textContent = signupMode ? 'Sign up' : 'Log in';
+  $('authToggle').textContent = signupMode ? 'Already have an account' : 'Sign up';
+  $('authError').textContent = '';
+};
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authError').textContent = '';
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  const res = signupMode
+    ? await sb.auth.signUp({ email, password, options: { data: { display_name: $('name').value.trim() } } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if (res.error) { $('authError').textContent = res.error.message; return; }
+  if (signupMode && !res.data.session) $('authError').textContent = 'Confirm your email from the inbox';
+};
+
+$('logout').onclick = () => sb.auth.signOut();
+
+// OAuth: open the provider in a popup (embedded sign-in is blocked by Google and others)
+async function startOAuth(provider) {
+  $('authError').textContent = '';
+  const popup = window.open('about:blank', 'turbodb-auth', 'width=480,height=640');
+  if (!popup) { $('authError').textContent = 'Allow popups for this site and try again'; return; }
+  const { data, error } = await sb.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: location.origin + '/embed.html?popup=1',
+      skipBrowserRedirect: true,
+    },
+  });
+  if (error || !data?.url) {
+    popup.close();
+    $('authError').textContent = error?.message || 'Could not start sign in';
+    return;
+  }
+  popup.location.href = data.url;
+}
+
+document.querySelectorAll('.oauth').forEach((b) => {
+  b.onclick = () => startOAuth(b.dataset.provider);
+});
+
+// Inside the popup: after login, hand the session to the game's iframe and close
+if (new URLSearchParams(location.search).has('popup')) {
+  sb.auth.onAuthStateChange((_event, s) => {
+    if (s && window.opener) {
+      window.opener.postMessage(
+        { type: 'turbodb-auth', access_token: s.access_token, refresh_token: s.refresh_token },
+        location.origin,
+      );
+      window.close();
+    }
+  });
+}
+
+// Leave: iframe повідомляє грі, гра ховає iframe (не видаляє його)
+$('leaveBtn').onclick = () => {
+  window.parent.postMessage('Leave', '*');
+};
+
+sb.auth.onAuthStateChange((_event, s) => {
+  session = s;
+  render();
+  if (projectId !== null) reply({ type: 'name', name: displayName(), loggedIn: !!session });
+});
+</script>
+</body>
+</html>

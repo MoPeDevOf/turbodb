@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TurboDB</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <!-- Auth -->
+  <div id="auth" hidden>
+    <div class="brand">TurboDB</div>
+    <h1>Welcome back</h1>
+    <p class="muted">Database for Turbowarp projects</p>
+    <form id="authForm">
+      <input id="name" placeholder="Display name (for sign up)" autocomplete="nickname" hidden>
+      <input id="email" type="email" placeholder="Email" required autocomplete="email">
+      <input id="password" type="password" placeholder="Password (min. 6 characters)" required minlength="6" autocomplete="current-password">
+      <div class="error" id="authError"></div>
+      <button id="authSubmit">Log in</button>
+      <button type="button" class="ghost" id="authToggle">No account? Sign up</button>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand" id="homeLink">TurboDB</div>
+      <div class="menuWrap">
+        <button class="avatar ghost" id="avatarBtn" aria-label="Account menu"></button>
+        <div class="menu" id="menu" hidden>
+          <div class="menuUser" id="menuUser"></div>
+          <div class="menuPlan"><span id="menuPlanName"></span><button class="link" id="openPlans">Change plan</button></div>
+          <div class="menuUsage">
+            <div class="label">Requests this month</div>
+            <div class="bar"><span id="menuReqBar"></span></div>
+            <div class="sub" id="menuReqText"></div>
+          </div>
+          <div class="menuExt">
+            <div class="label">Turbowarp extension</div>
+            <a class="menuItem" href="turbodb.js" download="turbodb.js">Download turbodb.js</a>
+            <div class="sub">Or paste this URL in Turbowarp: <span class="mono">https://turbodb-web.vercel.app/turbodb.js</span></div>
+          </div>
+          <button class="menuItem" id="logout">Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Projects list -->
+    <section id="listView">
+      <div class="row">
+        <div>
+          <h1>Projects</h1>
+          <p class="muted">Each project gets an ID to paste into Turbowarp</p>
+        </div>
+      </div>
+      <form id="newForm" class="panel">
+        <input id="projectName" placeholder="New project name" maxlength="80" required>
+        <button>Create project</button>
+        <div class="error" id="projError"></div>
+      </form>
+      <div id="projects"></div>
+    </section>
+
+    <!-- Project detail -->
+    <section id="projectView" hidden>
+      <button class="link back" id="backBtn">← All projects</button>
+      <div class="row">
+        <div>
+          <h1 id="projTitle"></h1>
+          <p class="muted" id="projMeta"></p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="label">Project ID</div>
+        <div class="id"><span id="projKey"></span><button class="ghost" id="copyKey">Copy</button></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="label">Requests this month</div><div class="big" id="statReq">0</div><div class="sub" id="statReqLimit"></div></div>
+        <div class="stat"><div class="label">Records</div><div class="big" id="statRecords">0</div></div>
+        <div class="stat"><div class="label">Players</div><div class="big" id="statPlayers">0</div></div>
+        <div class="stat"><div class="label">Storage (approx.)</div><div class="big" id="statStorage">0 KB</div><div class="sub" id="statStorageLimit"></div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="records">Records</button>
+        <button class="tab" data-tab="players">Players</button>
+        <button class="tab" id="refreshBtn">Refresh</button>
+      </div>
+
+      <div id="recordsTab">
+        <form id="recForm" class="panel">
+          <div class="label" id="recFormTitle">Add a record</div>
+          <input id="recKey" placeholder="Key, e.g. score" maxlength="200" required>
+          <input id="recPlayer" placeholder="Player name (empty = shared for everyone)" maxlength="50">
+          <textarea id="recValue" rows="3" placeholder='Value: text, number or JSON, e.g. 42 or {"level": 3}' required></textarea>
+          <div class="error" id="recError"></div>
+          <div class="formRow">
+            <button>Save record</button>
+            <button type="button" class="ghost" id="recCancel" hidden>Cancel</button>
+          </div>
+        </form>
+        <input id="filter" placeholder="Filter by key or player" class="filter">
+        <div id="recordsList"></div>
+      </div>
+      <div id="playersTab" hidden>
+        <div id="playersList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Plans modal -->
+  <div class="modal" id="plansModal" hidden>
+    <div class="modalCard">
+      <div class="row"><h1>Plans</h1><button class="ghost" id="closePlans">Close</button></div>
+      <div class="plan" data-plan="free">
+        <div><b>Free</b> <span class="muted">$0</span></div>
+        <div class="sub">200 requests / month · 100 MB storage</div>
+      </div>
+      <div class="plan" data-plan="start">
+        <div><b>Start</b> <span class="muted">$3 / 30 days</span></div>
+        <div class="sub">2,000 requests / month · 500 MB storage</div>
+        <button class="buy" data-buy="start">Choose Start</button>
+      </div>
+      <div class="plan" data-plan="pro">
+        <div><b>Pro</b> <span class="muted">$10 / 30 days</span></div>
+        <div class="sub">10,000 requests / month · 3 GB storage</div>
+        <button class="buy" data-buy="pro">Choose Pro</button>
+      </div>
+      <p class="muted small">Paid with crypto via NOWPayments. A plan lasts 30 days after payment, then returns to Free.</p>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const sb = supabase.createClient(TURBODB_CONFIG.supabaseUrl, TURBODB_CONFIG.supabaseKey);
+const $ = (id) => document.getElementById(id);
+const PLANS = {
+  free:  { name: 'Free',  requests: 200,   storageMB: 100 },
+  start: { name: 'Start', requests: 2000,  storageMB: 500 },
+  pro:   { name: 'Pro',   requests: 10000, storageMB: 3072 },
+};
+let signupMode = false;
+let user = null;
+let plan = 'free';
+let currentProject = null;
+let currentRecords = [];
+
+function monthStart() {
+  return new Date().toISOString().slice(0, 7) + '-01';
+}
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(2) + ' MB';
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- auth ----------
+$('authToggle').onclick = () => {
+  signupMode = !signupMode;
+  $('name').hidden = !signupMode;
+  $('name').required = signupMode;
+  $('authSubmit').textContent = signupMode ? 'Sign up' : 'Log in';
+  $('authToggle').textContent = signupMode ? 'Already have an account? Log in' : 'No account? Sign up';
+  $('authError').textContent = '';
+};
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authError').textContent = '';
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  const res = signupMode
+    ? await sb.auth.signUp({ email, password, options: { data: { display_name: $('name').value.trim() } } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if (res.error) { $('authError').textContent = res.error.message; return; }
+  if (signupMode && !res.data.session) $('authError').textContent = 'Check your inbox and confirm your email';
+};
+
+$('logout').onclick = () => sb.auth.signOut();
+
+sb.auth.onAuthStateChange((_event, session) => {
+  user = session?.user ?? null;
+  if (user) showApp(); else showAuth();
+});
+
+function showAuth() {
+  $('auth').hidden = false; $('app').hidden = true; $('plansModal').hidden = true;
+}
+
+// ---------- app shell ----------
+async function showApp() {
+  $('auth').hidden = true; $('app').hidden = false;
+  const name = user.user_metadata?.display_name || user.email;
+  $('avatarBtn').textContent = (name[0] || '?').toUpperCase();
+  $('menuUser').textContent = name;
+  await loadPlan();
+  await loadProjects();
+  await loadAccountUsage();
+  showList();
+}
+
+async function loadPlan() {
+  const { data } = await sb.from('profiles').select('plan, plan_expires_at').eq('id', user.id).maybeSingle();
+  const expires = data?.plan_expires_at ? new Date(data.plan_expires_at) : null;
+  const active = expires && expires > new Date();
+  plan = active ? data.plan : 'free';
+  $('menuPlanName').textContent = PLANS[plan].name + ' plan' +
+    (active ? ` · until ${expires.toLocaleDateString()}` : '');
+}
+
+async function buyPlan(planName) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { alert('Log in first'); return; }
+  const res = await fetch(TURBODB_CONFIG.supabaseUrl + '/functions/v1/create-checkout', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      apikey: TURBODB_CONFIG.supabaseKey,
+      authorization: 'Bearer ' + session.access_token,
+    },
+    body: JSON.stringify({ plan: planName }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.invoice_url) { alert(json.error || 'Could not start payment'); return; }
+  window.location.href = json.invoice_url;
+}
+
+document.querySelectorAll('[data-buy]').forEach((b) => {
+  b.onclick = () => buyPlan(b.dataset.buy);
+});
+
+async function loadAccountUsage() {
+  const { data } = await sb.from('usage').select('requests').eq('month', monthStart());
+  const total = (data || []).reduce((s, r) => s + r.requests, 0);
+  const limit = PLANS[plan].requests;
+  $('menuReqText').textContent = `${total} / ${limit} across all projects`;
+  $('menuReqBar').style.width = Math.min(100, (total / limit) * 100) + '%';
+}
+
+$('avatarBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
+document.addEventListener('click', (e) => {
+  if (!$('menu').contains(e.target) && e.target !== $('avatarBtn')) $('menu').hidden = true;
+});
+$('openPlans').onclick = () => { $('menu').hidden = true; $('plansModal').hidden = false; };
+$('closePlans').onclick = () => { $('plansModal').hidden = true; };
+$('homeLink').onclick = () => showList();
+$('backBtn').onclick = () => showList();
+
+function showList() {
+  $('listView').hidden = false; $('projectView').hidden = true;
+  loadProjects();
+}
+
+// ---------- projects list ----------
+async function loadProjects() {
+  const { data, error } = await sb.from('projects')
+    .select('id, name, public_key, created_at')
+    .order('created_at', { ascending: false });
+  const box = $('projects');
+  box.innerHTML = '';
+  if (error) { box.textContent = 'Could not load projects'; return; }
+  if (!data.length) { box.innerHTML = '<p class="muted">No projects yet.</p>'; return; }
+  for (const p of data) {
+    const card = document.createElement('div');
+    card.className = 'card clickable';
+    card.innerHTML = `<div class="name">${esc(p.name)}</div>
+      <div class="sub">Created ${new Date(p.created_at).toLocaleDateString()}</div>`;
+    card.onclick = () => openProject(p);
+    box.appendChild(card);
+  }
+}
+
+$('newForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('projError').textContent = '';
+  const { error } = await sb.from('projects').insert({ name: $('projectName').value.trim() });
+  if (error) { $('projError').textContent = error.message; return; }
+  $('projectName').value = '';
+  await loadProjects();
+};
+
+// ---------- project detail ----------
+async function openProject(p) {
+  currentProject = p;
+  $('listView').hidden = true; $('projectView').hidden = false;
+  $('projTitle').textContent = p.name;
+  $('projMeta').textContent = 'Created ' + new Date(p.created_at).toLocaleDateString();
+  $('projKey').textContent = p.public_key;
+  switchTab('records');
+  await refreshProject();
+}
+
+async function refreshProject() {
+  const pid = currentProject.id;
+  const [recRes, countRes, usageRes] = await Promise.all([
+    sb.from('records').select('id, key, value, player_name, updated_at')
+      .eq('project_id', pid).order('updated_at', { ascending: false }).limit(1000),
+    sb.from('records').select('id', { count: 'exact', head: true }).eq('project_id', pid),
+    sb.from('usage').select('requests').eq('project_id', pid).eq('month', monthStart()).maybeSingle(),
+  ]);
+
+  currentRecords = recRes.data || [];
+  const requests = usageRes.data?.requests ?? 0;
+  const limit = PLANS[plan].requests;
+  const storageBytes = currentRecords.reduce((s, r) => s + JSON.stringify(r.value).length + (r.key?.length || 0), 0);
+
+  $('statReq').textContent = requests;
+  $('statReqLimit').textContent = `of ${limit} on your plan`;
+  $('statRecords').textContent = countRes.count ?? currentRecords.length;
+  $('statPlayers').textContent = new Set(currentRecords.map((r) => r.player_name ?? '—')).size;
+  $('statStorage').textContent = fmtBytes(storageBytes);
+  $('statStorageLimit').textContent = `of ${PLANS[plan].storageMB} MB on your plan (from loaded rows)`;
+
+  renderRecords();
+  renderPlayers();
+}
+
+function renderRecords() {
+  const q = $('filter').value.trim().toLowerCase();
+  const rows = currentRecords.filter((r) =>
+    !q || r.key.toLowerCase().includes(q) || (r.player_name || '').toLowerCase().includes(q));
+  const box = $('recordsList');
+  box.innerHTML = '';
+  if (!rows.length) { box.innerHTML = '<p class="muted">No records.</p>'; return; }
+  for (const r of rows) {
+    const el = document.createElement('div');
+    el.className = 'record';
+    const preview = JSON.stringify(r.value);
+    el.innerHTML = `
+      <div class="recTop">
+        <span class="recKey">${esc(r.key)}</span>
+        <span class="recPlayer">${esc(r.player_name || 'global')}</span>
+      </div>
+      <div class="recValue">${esc(preview.length > 160 ? preview.slice(0, 160) + '…' : preview)}</div>
+      <div class="recBottom">
+        <span class="sub">${new Date(r.updated_at).toLocaleString()}</span>
+        <span class="actions"><button class="link edit">Edit</button> <button class="link danger">Delete</button></span>
+      </div>`;
+    el.querySelector('.edit').onclick = () => editRecord(r);
+    el.querySelector('.danger').onclick = async () => {
+      if (!confirm(`Delete "${r.key}"${r.player_name ? ' for ' + r.player_name : ''}?`)) return;
+      const { error } = await sb.from('records').delete().eq('id', r.id);
+      if (error) { alert(error.message); return; }
+      await refreshProject();
+    };
+    box.appendChild(el);
+  }
+}
+
+function editRecord(r) {
+  $('recKey').value = r.key;
+  $('recPlayer').value = r.player_name || '';
+  $('recValue').value = typeof r.value === 'string' ? r.value : JSON.stringify(r.value, null, 2);
+  $('recFormTitle').textContent = 'Edit record';
+  $('recCancel').hidden = false;
+  $('recKey').focus();
+  $('recForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetRecordForm() {
+  $('recKey').value = '';
+  $('recPlayer').value = '';
+  $('recValue').value = '';
+  $('recError').textContent = '';
+  $('recFormTitle').textContent = 'Add a record';
+  $('recCancel').hidden = true;
+}
+
+$('recCancel').onclick = resetRecordForm;
+
+$('recForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('recError').textContent = '';
+  const key = $('recKey').value.trim();
+  const player = $('recPlayer').value.trim() || null;
+  const raw = $('recValue').value.trim();
+  // Valid JSON is stored as JSON (numbers, objects, arrays); anything else is stored as text.
+  let value;
+  try { value = JSON.parse(raw); } catch { value = raw; }
+  const { error } = await sb.from('records').upsert(
+    { project_id: currentProject.id, key, player_name: player, value, updated_at: new Date().toISOString() },
+    { onConflict: 'project_id,key,player_name' },
+  );
+  if (error) { $('recError').textContent = error.message; return; }
+  resetRecordForm();
+  await refreshProject();
+};
+
+function renderPlayers() {
+  const map = new Map();
+  for (const r of currentRecords) {
+    const name = r.player_name || 'global';
+    const cur = map.get(name) || { count: 0, last: null };
+    cur.count++;
+    if (!cur.last || r.updated_at > cur.last) cur.last = r.updated_at;
+    map.set(name, cur);
+  }
+  const box = $('playersList');
+  box.innerHTML = '';
+  if (!map.size) { box.innerHTML = '<p class="muted">No players yet.</p>'; return; }
+  for (const [name, info] of [...map.entries()].sort((a, b) => b[1].count - a[1].count)) {
+    const el = document.createElement('div');
+    el.className = 'record';
+    el.innerHTML = `
+      <div class="recTop">
+        <span class="recKey">${esc(name)}</span>
+        <span class="recPlayer">${info.count} record${info.count === 1 ? '' : 's'}</span>
+      </div>
+      <div class="sub">Last update ${new Date(info.last).toLocaleString()}</div>`;
+    box.appendChild(el);
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  $('recordsTab').hidden = name !== 'records';
+  $('playersTab').hidden = name !== 'players';
+}
+document.querySelectorAll('.tab[data-tab]').forEach((t) => t.onclick = () => switchTab(t.dataset.tab));
+$('refreshBtn').onclick = () => refreshProject();
+$('filter').oninput = () => renderRecords();
+
+$('copyKey').onclick = async (e) => {
+  await navigator.clipboard.writeText(currentProject.public_key);
+  e.target.textContent = 'Copied';
+  setTimeout(() => (e.target.textContent = 'Copy'), 1500);
+};
+</script>
+</body>
+</html>
